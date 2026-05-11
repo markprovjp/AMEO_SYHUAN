@@ -1,0 +1,319 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  staff
+  shift_lead
+  manager
+  admin
+}
+
+enum OrderType {
+  takeaway
+  dine_in
+}
+
+enum OrderStatus {
+  draft
+  confirmed
+  paid
+  cancelled
+}
+
+enum PaymentMethod {
+  cash
+  bank_qr
+}
+
+enum PaymentStatus {
+  pending
+  paid
+  failed
+  refunded
+}
+
+enum ReconciliationStatus {
+  pending
+  matched
+  mismatch
+  needs_review
+}
+
+enum SyncJobStatus {
+  pending
+  running
+  succeeded
+  failed
+  blocked
+}
+
+enum PrintJobStatus {
+  pending
+  printed
+  failed
+  cancelled
+}
+
+enum AuditAction {
+  login
+  shift_open
+  shift_close
+  order_create
+  order_cancel
+  discount_apply
+  receipt_reprint
+  cup_label_reprint
+  qr_confirm
+  qr_reconcile
+  price_update
+  sync_config_update
+  cash_movement
+}
+
+model User {
+  id           String         @id @default(cuid())
+  displayName  String
+  username     String         @unique
+  passwordHash String
+  role         Role           @default(staff)
+  active       Boolean        @default(true)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  shifts       Shift[]
+  orders       Order[]
+  payments     Payment[]      @relation("PaymentConfirmedBy")
+  cashMoves    CashMovement[]
+  auditLogs    AuditLog[]
+}
+
+model ProductCategory {
+  id        String    @id @default(cuid())
+  name      String    @unique
+  sortOrder Int       @default(0)
+  active    Boolean   @default(true)
+  products  Product[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+model Product {
+  id             String           @id @default(cuid())
+  categoryId     String
+  category       ProductCategory  @relation(fields: [categoryId], references: [id])
+  name           String
+  description    String           @default("")
+  imageUrl       String           @default("")
+  active         Boolean          @default(true)
+  recommended    Boolean          @default(false)
+  printCupLabel  Boolean          @default(true)
+  variants       ProductVariant[]
+  orderItems     OrderItem[]
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  @@unique([categoryId, name])
+}
+
+model ProductVariant {
+  id         String      @id @default(cuid())
+  productId  String
+  product    Product     @relation(fields: [productId], references: [id])
+  name       String
+  priceVnd   Int
+  active     Boolean     @default(true)
+  sortOrder  Int         @default(0)
+  orderItems OrderItem[]
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+
+  @@unique([productId, name])
+}
+
+model Shift {
+  id             String         @id @default(cuid())
+  shiftCode      String         @unique
+  staffId        String
+  staff          User           @relation(fields: [staffId], references: [id])
+  openedAt       DateTime       @default(now())
+  closedAt       DateTime?
+  openingCashVnd Int
+  cashSalesVnd   Int            @default(0)
+  bankQrSalesVnd Int            @default(0)
+  expectedCashVnd Int           @default(0)
+  countedCashVnd Int?
+  cashDeltaVnd   Int?
+  deltaReason    String?
+  approvedAt     DateTime?
+  orders         Order[]
+  cashMovements  CashMovement[]
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+}
+
+model Order {
+  id                String       @id @default(cuid())
+  orderCode          String       @unique
+  receiptNo          String       @unique
+  shiftId            String
+  shift              Shift        @relation(fields: [shiftId], references: [id])
+  staffId            String
+  staff              User         @relation(fields: [staffId], references: [id])
+  orderType          OrderType
+  status             OrderStatus  @default(confirmed)
+  subtotalVnd        Int
+  discountAmountVnd  Int          @default(0)
+  totalAmountVnd     Int
+  cancelReason       String?
+  cancelledAt        DateTime?
+  items              OrderItem[]
+  payments           Payment[]
+  receipts           Receipt[]
+  cupLabels          CupLabel[]
+  printJobs          PrintJob[]
+  syncJobs           SyncJob[]
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+}
+
+model OrderItem {
+  id                  String          @id @default(cuid())
+  orderId             String
+  order               Order           @relation(fields: [orderId], references: [id])
+  productId           String
+  product             Product         @relation(fields: [productId], references: [id])
+  variantId           String?
+  variant             ProductVariant? @relation(fields: [variantId], references: [id])
+  productNameSnapshot String
+  variantNameSnapshot String          @default("")
+  unitPriceVnd        Int
+  quantity            Int
+  lineTotalVnd        Int
+  note                String          @default("")
+  cupLabels           CupLabel[]
+}
+
+model Payment {
+  id                     String                 @id @default(cuid())
+  orderId                String
+  order                  Order                  @relation(fields: [orderId], references: [id])
+  method                 PaymentMethod
+  status                 PaymentStatus          @default(pending)
+  amountVnd              Int
+  receivedAmountVnd      Int?
+  changeAmountVnd        Int?
+  bankCode               String?
+  bankAccountNoMasked    String?
+  bankTxnRef             String?
+  paidConfirmedById      String?
+  paidConfirmedBy        User?                  @relation("PaymentConfirmedBy", fields: [paidConfirmedById], references: [id])
+  paidConfirmedAt        DateTime?
+  reconciliationStatus   ReconciliationStatus   @default(pending)
+  createdAt              DateTime               @default(now())
+  updatedAt              DateTime               @updatedAt
+}
+
+model Receipt {
+  id          String    @id @default(cuid())
+  orderId     String
+  order       Order     @relation(fields: [orderId], references: [id])
+  receiptNo   String
+  htmlSnapshot String   @default("")
+  reprintCount Int      @default(0)
+  printedAt   DateTime?
+  createdAt   DateTime  @default(now())
+}
+
+model CupLabel {
+  id          String    @id @default(cuid())
+  orderId     String
+  order       Order     @relation(fields: [orderId], references: [id])
+  orderItemId String
+  orderItem   OrderItem @relation(fields: [orderItemId], references: [id])
+  labelNo     Int
+  totalLabels Int
+  textSnapshot String
+  printedAt   DateTime?
+  createdAt   DateTime  @default(now())
+}
+
+
+model SystemSetting {
+  key       String   @id
+  group     String
+  valueJson Json
+  updatedBy String?
+  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now())
+}
+model PrintDevice {
+  id        String     @id @default(cuid())
+  name      String
+  role      String     @unique
+  mode      String     @default("browser")
+  path      String     @default("")
+  active    Boolean    @default(true)
+  printJobs PrintJob[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+}
+
+model PrintJob {
+  id          String         @id @default(cuid())
+  orderId      String?
+  order        Order?        @relation(fields: [orderId], references: [id])
+  deviceId     String?
+  device       PrintDevice?  @relation(fields: [deviceId], references: [id])
+  kind         String
+  status       PrintJobStatus @default(pending)
+  payloadJson  Json
+  errorMessage String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+}
+
+model SyncJob {
+  id             String        @id @default(cuid())
+  orderId         String?
+  order           Order?       @relation(fields: [orderId], references: [id])
+  eventType       String
+  targetSheet     String
+  idempotencyKey  String       @unique
+  status          SyncJobStatus @default(pending)
+  attemptCount    Int          @default(0)
+  nextRunAt       DateTime?
+  lastError       Json?
+  payloadJson     Json
+  syncedAt        DateTime?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+}
+
+model CashMovement {
+  id        String   @id @default(cuid())
+  shiftId   String
+  shift     Shift    @relation(fields: [shiftId], references: [id])
+  type      String
+  amountVnd Int
+  reason    String
+  createdById String
+  createdBy User     @relation(fields: [createdById], references: [id])
+  createdAt DateTime @default(now())
+}
+
+model AuditLog {
+  id          String      @id @default(cuid())
+  actorId     String?
+  actor       User?       @relation(fields: [actorId], references: [id])
+  action      AuditAction
+  entityType  String
+  entityId    String
+  reason      String?
+  metadata    Json?
+  createdAt   DateTime    @default(now())
+}

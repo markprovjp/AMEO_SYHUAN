@@ -1,0 +1,62 @@
+{
+  "mcpServers": {
+    "openaiDeveloperDocs": {
+      "type": "http",
+      "url": "https://developers.openai.com/mcp"
+    },
+    "context7": {
+      "type": "stdio",
+      "command": "cmd",
+      "args": ["/c", "npx", "-y", "@upstash/context7-mcp@latest"]
+    },
+    "shadcn": {
+      "type": "stdio",
+      "command": "cmd",
+      "args": ["/c", "npx", "-y", "shadcn@latest", "mcp", "--cwd", "apps/admin"]
+    },
+    "prisma-local": {
+      "type": "stdio",
+      "command": "cmd",
+      "args": ["/c", "npx", "-y", "prisma", "mcp"]
+    },
+    "github": {
+      "type": "stdio",
+      "command": "docker",
+      "args": [
+        "run",
+        "--rm",
+        "-i",
+        "-e",
+        "GITHUB_PERSONAL_ACCESS_TOKEN",
+        "-e",
+        "GITHUB_TOOLSETS",
+        "ghcr.io/github/github-mcp-server",
+        "stdio",
+        "--read-only"
+      ]
+    },
+    "context-mode": {
+      "type": "stdio",
+      "command": "cmd",
+      "args": ["/c", "context-mode"]
+    },
+    "playwright": {
+      "type": "stdio",
+      "command": "cmd",
+      "args": [
+        "/c",
+        "npx",
+        "-y",
+        "@playwright/mcp@latest",
+        "--output-dir",
+        "C:\\Users\\ADMIN\\DEV2\\SY_HUAN\\.playwright-mcp",
+        "--user-data-dir",
+        "C:\\Users\\ADMIN\\DEV2\\SY_HUAN\\.playwright-mcp\\profile"
+      ],
+      "env": {
+        "PLAYWRIGHT_MCP_OUTPUT_DIR": "C:\\Users\\ADMIN\\DEV2\\SY_HUAN\\.playwright-mcp",
+        "PLAYWRIGHT_MCP_USER_DATA_DIR": "C:\\Users\\ADMIN\\DEV2\\SY_HUAN\\.playwright-mcp\\profile"
+      }
+    }
+  }
+}

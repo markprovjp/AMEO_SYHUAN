@@ -1,0 +1,23 @@
+{
+  "name": "sy-huan",
+  "private": true,
+  "version": "0.0.0",
+  "packageManager": "pnpm@10.0.0",
+  "scripts": {
+    "dev:run": "pwsh -NoProfile -File infra/scripts/dev.ps1",
+    "dev:ui": "pwsh -NoProfile -File infra/scripts/dev.ps1 -UiOnly",
+    "dev:api": "pwsh -NoProfile -File infra/scripts/dev.ps1 -ApiOnly",
+    "dev:stop": "pwsh -NoProfile -File infra/scripts/stop-dev.ps1",
+    "dev:stop:all": "pwsh -NoProfile -File infra/scripts/stop-dev.ps1 -All",
+    "dev:open-admin": "pwsh -NoProfile -File infra/scripts/dev.ps1 -UiOnly -OpenAdmin",
+    "prisma:generate": "pnpm --filter @sy-huan/api prisma:generate",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "lint": "pnpm -r --if-present lint",
+    "test": "pnpm -r --if-present test",
+    "dev": "pnpm -r --parallel --if-present dev",
+    "db:up": "pwsh -NoProfile -File infra/scripts/db.ps1 -Action up",
+    "db:push": "pwsh -NoProfile -File infra/scripts/db.ps1 -Action push",
+    "db:seed": "pwsh -NoProfile -File infra/scripts/db.ps1 -Action seed",
+    "db:setup": "pwsh -NoProfile -File infra/scripts/db.ps1 -Action setup"
+  }
+}
